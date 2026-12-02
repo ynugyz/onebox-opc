@@ -1,0 +1,3067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ONEBOX OPC — 单框多并发一人公司系统</title>
+  <meta name="description" content="只开一个聊天框，指挥一整支并发 AI 团队。自动拆任务、物理隔离多并发、独立复核验收的一人公司工作流系统，原生支持 macOS 与 Windows。">
+  <style>
+    :root {
+      /* Canvas & Surface Ladder */
+      --color-canvas: #FAF9F6;
+      --color-canvas-translucent: rgba(250, 249, 246, 0.90);
+      --color-paper-subtle: #F3F1EC;
+      --color-paper-muted: #EAE7DF;
+      --color-card: #FFFFFF;
+      --color-rule: #E7E5DF;
+      --color-rule-strong: #D2CFC6;
+
+      /* Ink Hierarchy */
+      --color-ink: #141413;
+      --color-ink-secondary: #45443F;
+      --color-ink-muted: #6B6963;
+      --color-ink-on-accent: #FFFFFF;
+
+      /* Primary Accent: Deep Forest Pine */
+      --color-accent: #164E3E;
+      --color-accent-hover: #0F3B2E;
+      --color-accent-soft: #EBF3F0;
+      --color-accent-border: #BCD6CC;
+      --color-focus: #1B634F;
+
+      /* Secondary Signal: Restrained Warm Amber (Early Bird & Guarantee) */
+      --color-amber-ink: #8A4F0D;
+      --color-amber-soft: #FDF6EB;
+      --color-amber-border: #E5C99B;
+      --color-amber-strong: #B86B14;
+
+      /* Negative / Pain Contrast */
+      --color-pain-ink: #7A372E;
+      --color-pain-soft: #F9F1EF;
+      --color-pain-border: #E6CFCB;
+
+      /* Simulator Dark Graphite Anchor (#16171A) */
+      --sim-bg: #16171A;
+      --sim-chrome: #1E2025;
+      --sim-surface: #22252B;
+      --sim-card: #282C34;
+      --sim-rule: #323741;
+      --sim-ink: #F3F2EE;
+      --sim-secondary: #C5C8D0;
+      --sim-muted: #8E94A0;
+      --sim-emerald: #34D399;
+      --sim-emerald-soft: rgba(52, 211, 153, 0.14);
+      --sim-emerald-border: rgba(52, 211, 153, 0.34);
+      --sim-amber: #FBBF24;
+      --sim-amber-soft: rgba(251, 191, 36, 0.14);
+      --sim-dot-close: #E06C65;
+      --sim-dot-min: #E5B567;
+      --sim-dot-max: #78B76C;
+      --overlay-backdrop: rgba(20, 20, 19, 0.52);
+      --shadow-subtle: 0 1px 2px rgba(20, 20, 19, 0.04);
+      --shadow-thumb: 0 1px 4px rgba(20, 20, 19, 0.25);
+      --shadow-modal: 0 24px 60px rgba(20, 20, 19, 0.18);
+
+      /* Typography Stack (100% Native System, <100ms Render) */
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+      /* Spacing & Layout Scale */
+      --space-2xs: 4px;
+      --space-xs: 8px;
+      --space-sm: 12px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 36px;
+      --space-2xl: 56px;
+      --space-3xl: 80px;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-pill: 999px;
+
+      --container-max: 1160px;
+      --nav-height: 58px;
+
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: 150ms;
+      --dur-med: 260ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: clip;
+      background-color: var(--color-canvas);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+      scroll-padding-top: 72px;
+    }
+
+    h1, h2, h3, h4, p, ul, ol, dl, dd, figure {
+      margin: 0;
+    }
+
+    ul, ol {
+      padding: 0;
+      list-style: none;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+      transition: none;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin-inline: auto;
+      padding-inline: clamp(16px, 3.5vw, 36px);
+    }
+
+    /* ==========================================================================
+       1. Sticky Navigation
+       ========================================================================== */
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 300;
+      height: var(--nav-height);
+      background-color: var(--color-canvas-translucent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .nav-inner {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-width: 0;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      color: var(--color-accent);
+    }
+
+    .mac-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-accent-soft);
+      border: 1px solid var(--color-accent-border);
+      color: var(--color-accent);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mac-badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--color-accent);
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: var(--space-lg);
+    }
+
+    .nav-link {
+      font-size: 14px;
+      color: var(--color-ink-secondary);
+      padding: 6px 2px;
+      transition: color var(--dur-fast) var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .nav-link:hover {
+      color: var(--color-ink);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-fast) var(--ease-out),
+                  border-color var(--dur-fast) var(--ease-out),
+                  color var(--dur-fast) var(--ease-out),
+                  transform var(--dur-fast) var(--ease-out);
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-nav {
+      height: 36px;
+      padding-inline: 14px;
+      font-size: 13px;
+      background-color: var(--color-ink);
+      color: var(--color-ink-on-accent);
+    }
+
+    .btn-nav:hover {
+      background-color: var(--color-accent);
+    }
+
+    .btn-primary {
+      height: 46px;
+      padding-inline: 22px;
+      font-size: 15px;
+      background-color: var(--color-accent);
+      color: var(--color-ink-on-accent);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--color-accent-hover);
+    }
+
+    .btn-secondary {
+      height: 46px;
+      padding-inline: 18px;
+      font-size: 15px;
+      background-color: var(--color-card);
+      border-color: var(--color-rule-strong);
+      color: var(--color-ink);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--color-paper-subtle);
+      border-color: var(--color-ink-secondary);
+    }
+
+    .btn-ink {
+      height: 46px;
+      padding-inline: 20px;
+      font-size: 15px;
+      background-color: var(--color-ink);
+      color: var(--color-ink-on-accent);
+    }
+
+    .btn-ink:hover {
+      background-color: var(--color-amber-strong);
+    }
+
+    /* ==========================================================================
+       2. Hero + Interactive macOS Simulator
+       ========================================================================== */
+    .hero-section {
+      padding-top: 26px;
+      padding-bottom: var(--space-3xl);
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .hero-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1.56fr) minmax(0, 0.76fr);
+      gap: var(--space-lg);
+      align-items: end;
+      margin-bottom: 22px;
+    }
+
+    .hero-copy {
+      min-width: 0;
+    }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-paper-subtle);
+      border: 1px solid var(--color-rule);
+      color: var(--color-ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      font-size: clamp(26px, 2.65vw, 37px);
+      line-height: 1.18;
+      letter-spacing: -0.022em;
+      font-weight: 700;
+      color: var(--color-ink);
+      margin-bottom: 12px;
+      overflow-wrap: break-word;
+    }
+
+    .hero-subtitle {
+      font-size: 15.5px;
+      line-height: 1.62;
+      color: var(--color-ink-secondary);
+      max-width: 58ch;
+    }
+
+    .hero-actions-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .hero-trust-note {
+      font-size: 13px;
+      color: var(--color-ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* macOS Dark Graphite Simulator Window */
+    .sim-window {
+      background-color: var(--sim-bg);
+      color: var(--sim-ink);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--sim-rule);
+      overflow: hidden;
+      box-shadow: var(--shadow-subtle);
+    }
+
+    .sim-titlebar {
+      background-color: var(--sim-chrome);
+      border-bottom: 1px solid var(--sim-rule);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .sim-window-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .sim-traffic {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .sim-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .sim-dot-close { background-color: var(--sim-dot-close); }
+    .sim-dot-min { background-color: var(--sim-dot-min); }
+    .sim-dot-max { background-color: var(--sim-dot-max); }
+
+    .sim-window-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--sim-muted);
+      white-space: nowrap;
+    }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sim-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding-inline: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--sim-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--dur-fast) var(--ease-out),
+                  color var(--dur-fast) var(--ease-out),
+                  border-color var(--dur-fast) var(--ease-out);
+    }
+
+    .sim-tab:hover {
+      background-color: var(--sim-surface);
+      color: var(--sim-ink);
+    }
+
+    .sim-tab[aria-selected="true"] {
+      background-color: var(--sim-card);
+      border-color: var(--sim-emerald-border);
+      color: var(--sim-ink);
+      font-weight: 600;
+    }
+
+    .sim-tab svg, .sim-replay-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .sim-tab[aria-selected="true"] svg {
+      color: var(--sim-emerald);
+    }
+
+    .sim-replay-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding-inline: 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--sim-rule);
+      background-color: var(--sim-surface);
+      color: var(--sim-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color var(--dur-fast) var(--ease-out),
+                  color var(--dur-fast) var(--ease-out);
+    }
+
+    .sim-replay-btn:hover {
+      background-color: var(--sim-card);
+      color: var(--sim-ink);
+    }
+
+    .sim-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.28fr);
+      min-height: 356px;
+    }
+
+    .sim-pane-chat {
+      padding: 18px 20px;
+      border-right: 1px solid var(--sim-rule);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .sim-pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--sim-rule);
+    }
+
+    .sim-pane-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sim-ink);
+    }
+
+    .sim-pane-meta {
+      font-size: 12px;
+      color: var(--sim-muted);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sim-chat-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .sim-msg-user {
+      background-color: var(--sim-card);
+      border: 1px solid var(--sim-rule);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .sim-msg-role {
+      font-size: 12px;
+      color: var(--sim-muted);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sim-msg-text {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--sim-ink);
+    }
+
+    .sim-dispatch-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--sim-surface);
+      border: 1px solid var(--sim-rule);
+      font-size: 12px;
+      color: var(--sim-secondary);
+      transition: opacity var(--dur-med) var(--ease-out), transform var(--dur-med) var(--ease-out);
+    }
+
+    .sim-dispatch-count {
+      color: var(--sim-emerald);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sim-msg-summary {
+      background-color: var(--sim-emerald-soft);
+      border: 1px solid var(--sim-emerald-border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      transition: opacity var(--dur-med) var(--ease-out), transform var(--dur-med) var(--ease-out);
+    }
+
+    .sim-msg-summary .sim-msg-role {
+      color: var(--sim-emerald);
+      font-weight: 600;
+    }
+
+    .sim-pane-lanes {
+      padding: 18px 20px;
+      background-color: var(--sim-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .sim-lanes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .sim-lane {
+      background-color: var(--sim-surface);
+      border: 1px solid var(--sim-rule);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color var(--dur-med) var(--ease-out), opacity var(--dur-med) var(--ease-out), transform var(--dur-med) var(--ease-out);
+    }
+
+    .sim-lane.is-done {
+      border-color: var(--sim-emerald-border);
+    }
+
+    .sim-lane-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      flex-wrap: wrap;
+    }
+
+    .sim-lane-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sim-lane-index {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: var(--sim-card);
+      color: var(--sim-secondary);
+    }
+
+    .sim-lane-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--sim-ink);
+    }
+
+    .sim-lane-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sim-iso-tag {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--sim-muted);
+      padding: 2px 7px;
+      border-radius: 4px;
+      background-color: var(--sim-bg);
+      border: 1px solid var(--sim-rule);
+    }
+
+    .sim-status-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background-color: var(--sim-emerald-soft);
+      color: var(--sim-emerald);
+    }
+
+    .sim-status-tag.is-running {
+      background-color: var(--sim-amber-soft);
+      color: var(--sim-amber);
+    }
+
+    .sim-progress-track {
+      height: 4px;
+      border-radius: var(--radius-pill);
+      background-color: var(--sim-card);
+      overflow: hidden;
+    }
+
+    .sim-progress-fill {
+      height: 100%;
+      width: 100%;
+      background-color: var(--sim-emerald);
+      transform-origin: left center;
+      transform: scaleX(var(--progress, 1));
+      transition: transform 420ms var(--ease-out);
+    }
+
+    .sim-lane-detail {
+      font-size: 12.5px;
+      color: var(--sim-secondary);
+      line-height: 1.45;
+    }
+
+    .sim-footer-bar {
+      background-color: var(--sim-chrome);
+      border-top: 1px solid var(--sim-rule);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .sim-compare-old {
+      color: var(--sim-muted);
+    }
+
+    .sim-compare-new {
+      color: var(--sim-emerald);
+      font-weight: 600;
+    }
+
+    .is-hidden-step {
+      opacity: 0.18;
+      transform: translateY(4px);
+    }
+
+    /* ==========================================================================
+       Shared Section Headers
+       ========================================================================== */
+    .section {
+      padding-block: var(--space-3xl);
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .section-tinted {
+      background-color: var(--color-paper-subtle);
+    }
+
+    .section-header {
+      margin-bottom: var(--space-xl);
+    }
+
+    .section-title {
+      font-size: clamp(23px, 2.4vw, 33px);
+      line-height: 1.24;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+      color: var(--color-ink);
+      margin-bottom: 10px;
+    }
+
+    .section-desc {
+      font-size: 16px;
+      color: var(--color-ink-secondary);
+      line-height: 1.62;
+      max-width: 62ch;
+    }
+
+    /* ==========================================================================
+       3. Pain Points Contrast Ledger (Zero Card-in-Card)
+       ========================================================================== */
+    .pain-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .contrast-pair {
+      background-color: var(--color-card);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .contrast-bad {
+      padding: 18px 22px;
+      background-color: var(--color-pain-soft);
+      border-bottom: 1px solid var(--color-pain-border);
+    }
+
+    .contrast-good {
+      padding: 20px 22px;
+      background-color: var(--color-card);
+    }
+
+    .contrast-tag-bad, .contrast-tag-good {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .contrast-tag-bad {
+      color: var(--color-pain-ink);
+    }
+
+    .contrast-tag-good {
+      color: var(--color-accent);
+    }
+
+    .contrast-head {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--color-ink);
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+
+    .contrast-body {
+      font-size: 14.5px;
+      color: var(--color-ink-secondary);
+      line-height: 1.58;
+    }
+
+    /* ==========================================================================
+       4. Black-Box System Blueprint (Pure Inline SVG + 6 Modules)
+       ========================================================================== */
+    .arch-diagram-frame {
+      background-color: var(--color-card);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-lg);
+      padding: clamp(16px, 2.5vw, 28px);
+      margin-bottom: 24px;
+    }
+
+    .arch-svg-desktop {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .arch-svg-mobile {
+      display: none;
+      width: 100%;
+      height: auto;
+    }
+
+    .svg-fill-accent { fill: var(--color-accent); }
+    .svg-fill-muted { fill: var(--color-ink-muted); }
+    .svg-fill-amber { fill: var(--color-amber-ink); }
+    .svg-fill-ink { fill: var(--color-ink); }
+    .svg-fill-sec { fill: var(--color-ink-secondary); }
+    .svg-fill-on-accent { fill: var(--color-ink-on-accent); }
+    .svg-box-l1 { fill: var(--color-accent-soft); stroke: var(--color-accent); stroke-width: 1.5; }
+    .svg-box-l2 { fill: var(--color-canvas); stroke: var(--color-rule-strong); stroke-width: 1.2; }
+    .svg-box-l3 { fill: var(--color-amber-soft); stroke: var(--color-amber-border); stroke-width: 1.2; }
+    .svg-node-std { fill: var(--color-card); stroke: var(--color-rule); }
+    .svg-node-amber { fill: var(--color-card); stroke: var(--color-amber-border); }
+    .svg-line-accent { stroke: var(--color-accent); stroke-width: 1.5; }
+    .svg-line-muted { stroke: var(--color-ink-muted); stroke-width: 1.4; }
+    .svg-line-amber { stroke: var(--color-amber-ink); stroke-width: 1.6; }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .module-card {
+      background-color: var(--color-card);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .module-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-accent);
+    }
+
+    .module-title {
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--color-ink);
+    }
+
+    .module-text {
+      font-size: 14px;
+      color: var(--color-ink-secondary);
+      line-height: 1.6;
+    }
+
+    /* ==========================================================================
+       5. Interactive ROI Calculator
+       ========================================================================== */
+    .roi-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .roi-controls-panel {
+      background-color: var(--color-card);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .slider-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+
+    .slider-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--color-accent);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .range-input {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-paper-muted);
+      cursor: pointer;
+    }
+
+    .range-input::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--color-accent);
+      border: 3px solid var(--color-card);
+      box-shadow: var(--shadow-thumb);
+      cursor: pointer;
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+
+    .range-input::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+
+    .range-input::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--color-accent);
+      border: 3px solid var(--color-card);
+      cursor: pointer;
+    }
+
+    .slider-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+    }
+
+    .roi-results-panel {
+      background-color: var(--color-paper-subtle);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .roi-stat-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--color-rule-strong);
+    }
+
+    .roi-stat-item {
+      min-width: 0;
+    }
+
+    .roi-stat-caption {
+      font-size: 13px;
+      color: var(--color-ink-secondary);
+      margin-bottom: 4px;
+    }
+
+    .roi-stat-num {
+      font-size: clamp(22px, 2.2vw, 28px);
+      font-weight: 700;
+      color: var(--color-ink);
+      line-height: 1.2;
+    }
+
+    .roi-stat-sub {
+      font-size: 12.5px;
+      color: var(--color-ink-muted);
+      margin-top: 4px;
+    }
+
+    .roi-payback-callout {
+      background-color: var(--color-accent-soft);
+      border: 1px solid var(--color-accent-border);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .roi-payback-main {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--color-accent);
+      margin-bottom: 4px;
+    }
+
+    .roi-payback-note {
+      font-size: 13px;
+      color: var(--color-ink-secondary);
+    }
+
+    /* ==========================================================================
+       6. Three-Tier High-Conversion Pricing + 10D Table + Prerequisites
+       ========================================================================== */
+    .pricing-section {
+      padding-top: 38px;
+      padding-bottom: var(--space-3xl);
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .pricing-head-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .deposit-banner {
+      background-color: var(--color-amber-soft);
+      border: 1px solid var(--color-amber-border);
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      margin-bottom: 20px;
+      color: var(--color-ink);
+      font-size: 14px;
+      line-height: 1.52;
+    }
+
+    .deposit-banner svg {
+      width: 20px;
+      height: 20px;
+      color: var(--color-amber-ink);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .deposit-banner strong {
+      color: var(--color-amber-ink);
+    }
+
+    .ticket-banner-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 12.5px;
+      color: var(--color-ink-secondary);
+      line-height: 1.48;
+    }
+
+    .modal-ticket-rule {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-accent);
+      background-color: var(--color-accent-soft);
+      border: 1px solid var(--color-accent-border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      line-height: 1.45;
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      align-items: stretch;
+      margin-bottom: 76px;
+    }
+
+    .tier-card {
+      background-color: var(--color-card);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-lg);
+      padding: 22px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      position: relative;
+    }
+
+    .tier-card-featured {
+      border: 2px solid var(--color-accent);
+    }
+
+    .tier-card-vip {
+      border-color: var(--color-amber-border);
+    }
+
+    .tier-top {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tier-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tier-name {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--color-ink);
+    }
+
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tier-badge-muted {
+      background-color: var(--color-paper-subtle);
+      color: var(--color-ink-secondary);
+    }
+
+    .tier-badge-featured {
+      background-color: var(--color-accent);
+      color: var(--color-ink-on-accent);
+    }
+
+    .tier-badge-vip {
+      background-color: var(--color-amber-soft);
+      border: 1px solid var(--color-amber-border);
+      color: var(--color-amber-ink);
+    }
+
+    .tier-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tier-price {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: var(--color-ink);
+    }
+
+    .tier-card-featured .tier-price {
+      color: var(--color-accent);
+    }
+
+    .tier-orig {
+      font-size: 15px;
+      color: var(--color-ink-muted);
+      text-decoration: line-through;
+    }
+
+    .tier-tail-pill {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--color-accent);
+      background-color: var(--color-accent-soft);
+      padding: 3px 9px;
+      border-radius: 5px;
+      align-self: flex-start;
+    }
+
+    .tier-card-vip .tier-tail-pill {
+      color: var(--color-amber-ink);
+      background-color: var(--color-amber-soft);
+    }
+
+    .tier-fit {
+      font-size: 13.5px;
+      color: var(--color-ink-secondary);
+      line-height: 1.5;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .tier-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .tier-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--color-ink);
+    }
+
+    .tier-check {
+      width: 16px;
+      height: 16px;
+      color: var(--color-accent);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .tier-foot {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--color-rule);
+    }
+
+    .tier-note {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--color-ink-muted);
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+    }
+
+    .tier-note-highlight {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .tier-note-vip {
+      color: var(--color-amber-ink);
+      font-weight: 600;
+    }
+
+    .tier-cta {
+      width: 100%;
+    }
+
+    /* 10-Dimension Comparison Table */
+    .compare-block {
+      margin-bottom: 32px;
+    }
+
+    .compare-heading {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: var(--color-ink);
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-top: 1px solid var(--color-rule-strong);
+      font-size: 14px;
+    }
+
+    .compare-table th,
+    .compare-table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--color-rule);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .compare-table th {
+      font-weight: 600;
+      color: var(--color-ink);
+      background-color: var(--color-paper-subtle);
+    }
+
+    .compare-table th:not(:first-child),
+    .compare-table td:not(:first-child) {
+      text-align: center;
+      width: 19%;
+    }
+
+    .compare-col-featured {
+      color: var(--color-accent);
+      font-weight: 600;
+    }
+
+    .cell-muted {
+      color: var(--color-ink-muted);
+    }
+
+    /* Transparent Prerequisites Notice */
+    .prereq-box {
+      background-color: var(--color-paper-subtle);
+      border: 1px solid var(--color-rule);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+    }
+
+    .prereq-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--color-ink);
+      margin-bottom: 10px;
+    }
+
+    .prereq-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      font-size: 13.5px;
+      color: var(--color-ink-secondary);
+      line-height: 1.55;
+    }
+
+    .prereq-item strong {
+      color: var(--color-ink);
+    }
+
+    /* ==========================================================================
+       7. Geek FAQ Accordion + Minimal Footer
+       ========================================================================== */
+    .faq-list {
+      max-width: 860px;
+      border-top: 1px solid var(--color-rule-strong);
+    }
+
+    .faq-item {
+      border-bottom: 1px solid var(--color-rule);
+    }
+
+    .faq-trigger {
+      width: 100%;
+      padding: 18px 4px;
+      background: transparent;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      text-align: left;
+      font-size: 16.5px;
+      font-weight: 600;
+      color: var(--color-ink);
+      cursor: pointer;
+    }
+
+    .faq-trigger:hover {
+      color: var(--color-accent);
+    }
+
+    .faq-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      color: var(--color-ink-muted);
+      transition: transform var(--dur-med) var(--ease-out);
+    }
+
+    .faq-trigger[aria-expanded="true"] .faq-icon {
+      transform: rotate(180deg);
+      color: var(--color-accent);
+    }
+
+    .faq-panel {
+      padding: 0 4px 18px;
+      font-size: 15px;
+      color: var(--color-ink-secondary);
+      line-height: 1.66;
+      max-width: 72ch;
+    }
+
+    .faq-panel[hidden] {
+      display: none;
+    }
+
+    .site-footer {
+      padding-block: 32px;
+      background-color: var(--color-canvas);
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      flex-wrap: wrap;
+      font-size: 13.5px;
+      color: var(--color-ink-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .footer-links a:hover {
+      color: var(--color-ink);
+    }
+
+    /* ==========================================================================
+       Checkout & Deposit Settlement Modal
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 400;
+      background-color: var(--overlay-backdrop);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 1;
+      transition: opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 584px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background-color: var(--color-card);
+      border: 1px solid var(--color-rule-strong);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px;
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--color-ink);
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: var(--color-ink-muted);
+      margin-top: 2px;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-rule);
+      background-color: var(--color-paper-subtle);
+      color: var(--color-ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      color: var(--color-ink);
+      border-color: var(--color-rule-strong);
+    }
+
+    .modal-tier-switcher {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .modal-tier-pill {
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-rule);
+      background-color: var(--color-paper-subtle);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-ink-secondary);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .modal-tier-pill[aria-pressed="true"] {
+      background-color: var(--color-accent-soft);
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    .modal-price-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .price-state-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-rule);
+      background-color: var(--color-paper-subtle);
+    }
+
+    .price-state-box.is-active {
+      background-color: var(--color-accent-soft);
+      border-color: var(--color-accent);
+    }
+
+    .price-state-label {
+      font-size: 12px;
+      color: var(--color-ink-secondary);
+      margin-bottom: 4px;
+    }
+
+    .price-state-val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--color-ink);
+    }
+
+    .price-state-box.is-active .price-state-val {
+      color: var(--color-accent);
+    }
+
+    .price-state-meta {
+      font-size: 12px;
+      color: var(--color-ink-muted);
+    }
+
+    .deposit-check-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-amber-soft);
+      border: 1px solid var(--color-amber-border);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--color-ink);
+    }
+
+    .deposit-check-label input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--color-accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .wechat-preview-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .wechat-preview-caption {
+      font-size: 12.5px;
+      color: var(--color-ink-secondary);
+      font-weight: 600;
+    }
+
+    .wechat-preview-box {
+      background-color: var(--color-paper-subtle);
+      border: 1px solid var(--color-rule-strong);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.58;
+      color: var(--color-ink);
+      user-select: all;
+    }
+
+    .modal-copy-btn {
+      width: 100%;
+      height: 48px;
+      font-size: 15px;
+    }
+
+    .modal-copy-btn.is-copied {
+      background-color: var(--color-ink);
+    }
+
+    .modal-foot-note {
+      font-size: 12.5px;
+      color: var(--color-ink-muted);
+      text-align: center;
+    }
+
+    /* ==========================================================================
+       Responsive Design (Tablet & Mobile WeChat 390x844)
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .nav-links {
+        display: none;
+      }
+
+      .hero-top {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+      }
+
+      .hero-actions-col {
+        align-items: flex-start;
+      }
+
+      .hero-cta-row {
+        justify-content: flex-start;
+      }
+
+      .sim-stage {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .sim-pane-chat {
+        border-right: none;
+        border-bottom: 1px solid var(--sim-rule);
+      }
+
+      .pain-grid,
+      .modules-grid,
+      .roi-layout,
+      .pricing-grid,
+      .prereq-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 680px) {
+      .mac-badge {
+        display: none;
+      }
+
+      .hero-section {
+        padding-top: 20px;
+        padding-bottom: 40px;
+      }
+
+      .section, .pricing-section {
+        padding-block: 48px;
+      }
+
+      .hero-cta-row {
+        width: 100%;
+      }
+
+      .hero-cta-row .btn {
+        flex: 1 1 auto;
+      }
+
+      .sim-window-title {
+        display: none;
+      }
+
+      .sim-controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        gap: 6px;
+      }
+
+      .sim-tab {
+        width: 100%;
+        height: auto;
+        min-height: 34px;
+        padding: 6px 10px;
+        justify-content: flex-start;
+        font-size: 13px;
+      }
+
+      .sim-replay-btn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .sim-pane-head {
+        flex-wrap: wrap;
+      }
+
+      .arch-svg-desktop {
+        display: none;
+      }
+
+      .arch-svg-mobile {
+        display: block;
+      }
+
+      .roi-controls-panel,
+      .roi-results-panel {
+        padding: 20px;
+      }
+
+      .roi-stat-list {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .compare-table {
+        font-size: 12px;
+      }
+
+      .compare-table th,
+      .compare-table td {
+        padding: 9px 5px;
+      }
+
+      .compare-table th:not(:first-child),
+      .compare-table td:not(:first-child) {
+        width: 21%;
+      }
+
+      .modal-dialog {
+        padding: 20px 18px;
+      }
+
+      .modal-price-summary {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 顶部极简吸顶导航 -->
+  <header class="site-nav">
+    <div class="container nav-inner">
+      <div class="brand-group">
+        <a href="#top" class="brand-link" aria-label="ONEBOX OPC 回到顶部">
+          <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+            <path d="M9 3v18"></path>
+            <path d="M13 8h5"></path>
+            <path d="M13 12h5"></path>
+            <path d="M13 16h5"></path>
+          </svg>
+          <span>ONEBOX OPC</span>
+        </a>
+        <span class="mac-badge">
+          <span class="mac-badge-dot" aria-hidden="true"></span>
+          macOS 原生适配
+        </span>
+      </div>
+
+      <nav class="nav-links" aria-label="页面主导航">
+        <a href="#simulator" class="nav-link">实景演示</a>
+        <a href="#pain-points" class="nav-link">为什么普通用法跑不动</a>
+        <a href="#pricing" class="nav-link">三档方案</a>
+        <a href="#faq" class="nav-link">常见问题</a>
+      </nav>
+
+      <a href="#pricing" class="btn btn-nav">查看三档方案</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- 2. Hero 首屏 + 3 场景交互式「单框多并发」实景模拟器 -->
+    <section class="hero-section">
+      <div class="container">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <div class="hero-tag">小圈子首批限量内测 · macOS / Windows 通用</div>
+            <h1 class="hero-title">只开一个聊天框，指挥一整支并发 AI 团队</h1>
+            <p class="hero-subtitle">
+              告别 8 个窗口来回搬运上下文、对话一长就失忆、并发互改文件。把你现有的单兵订阅，升级成一套「自动拆任务、后台多并发、独立复核验收」的一人公司工作流系统。
+            </p>
+          </div>
+          <div class="hero-actions-col">
+            <div class="hero-cta-row">
+              <a href="#pricing" class="btn btn-primary">选择适合你的版本</a>
+              <button type="button" class="btn btn-secondary" id="hero-watch-btn">看 3 场景怎么跑</button>
+            </div>
+            <div class="hero-trust-note">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span>支持 ¥100 体验启动门票 · 7 天内升级 100% 抵扣尾款</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 内置 macOS 风格交互式实景演示窗口 -->
+        <div class="sim-window" id="simulator" data-sim-state="ready">
+          <div class="sim-titlebar">
+            <div class="sim-window-left">
+              <div class="sim-traffic" aria-hidden="true">
+                <span class="sim-dot sim-dot-close"></span>
+                <span class="sim-dot sim-dot-min"></span>
+                <span class="sim-dot sim-dot-max"></span>
+              </div>
+              <span class="sim-window-title">ONEBOX — 单框多并发总控台 (macOS Universal)</span>
+            </div>
+
+            <div class="sim-controls">
+              <div role="tablist" aria-label="实景工作流场景切换" style="display: contents;">
+                <button type="button" role="tab" class="sim-tab" id="tab-dev" aria-selected="true" aria-controls="sim-panel" data-scene="dev">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  <span>复杂功能开发与真机验收</span>
+                </button>
+                <button type="button" role="tab" class="sim-tab" id="tab-research" aria-selected="false" aria-controls="sim-panel" data-scene="research">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                  <span>深度调研与去伪存真</span>
+                </button>
+                <button type="button" role="tab" class="sim-tab" id="tab-multi" aria-selected="false" aria-controls="sim-panel" data-scene="multi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                  <span>多项目并行推进不串台</span>
+                </button>
+              </div>
+              <button type="button" class="sim-replay-btn" id="sim-replay-btn" aria-label="重播当前场景动画">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                <span>重播演示</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="sim-stage" id="sim-panel" role="tabpanel" aria-labelledby="tab-dev">
+            <!-- 左侧：唯一总控聊天框 -->
+            <div class="sim-pane-chat">
+              <div>
+                <div class="sim-pane-head">
+                  <span class="sim-pane-label">唯一总控对话窗（你只跟这一个框说话）</span>
+                  <span class="sim-pane-meta">上下文占用 12% · 清爽</span>
+                </div>
+              </div>
+
+              <div class="sim-chat-flow">
+                <div class="sim-msg-user">
+                  <div class="sim-msg-role">
+                    <span>你的目标指令</span>
+                    <span class="tabular" id="sim-scene-tag">场景 01 / 03</span>
+                  </div>
+                  <p class="sim-msg-text" id="sim-user-prompt">“帮我做一套团队周报汇总与项目看板小工具，支持电脑和手机查看，跑通测试并截图给我验收。”</p>
+                </div>
+
+                <div class="sim-dispatch-pill" id="sim-dispatch-pill">
+                  <span id="sim-dispatch-text">总控自动拆解为 3 条并行隔离流 · 按难度匹配档位</span>
+                  <span class="tabular sim-dispatch-count">3 路并发</span>
+                </div>
+
+                <div class="sim-msg-summary" id="sim-summary-box">
+                  <div class="sim-msg-role">
+                    <span>总控验收后收口汇报</span>
+                    <span>已附实证凭据</span>
+                  </div>
+                  <p class="sim-msg-text" id="sim-summary-text">“已跑通验收：核心接口与双端看板界面无报错、手机端无横向溢出，关键交互界面截图已归档待你确认。”</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右侧：3 条并行隔离执行流 -->
+            <div class="sim-pane-lanes">
+              <div class="sim-pane-head">
+                <span class="sim-pane-label">后台自动裂变 · 物理隔离并发执行流</span>
+                <span class="sim-pane-meta" id="sim-lanes-meta">独立目录零冲突 · 验收门禁已开启</span>
+              </div>
+
+              <div class="sim-lanes-list" id="sim-lanes-list">
+                <div class="sim-lane is-done" data-lane="0">
+                  <div class="sim-lane-top">
+                    <div class="sim-lane-title-wrap">
+                      <span class="sim-lane-index">流 01</span>
+                      <span class="sim-lane-name" id="lane-name-0">数据结构与核心接口</span>
+                    </div>
+                    <div class="sim-lane-badges">
+                      <span class="sim-iso-tag" id="lane-iso-0">隔离工作区 A</span>
+                      <span class="sim-status-tag" id="lane-status-0">接口自测通过</span>
+                    </div>
+                  </div>
+                  <div class="sim-progress-track"><div class="sim-progress-fill" id="lane-bar-0" style="--progress: 1;"></div></div>
+                  <p class="sim-lane-detail" id="lane-desc-0">设计周报字段与任务看板状态流转，完成核心读写接口与空状态边界处理。</p>
+                </div>
+
+                <div class="sim-lane is-done" data-lane="1">
+                  <div class="sim-lane-top">
+                    <div class="sim-lane-title-wrap">
+                      <span class="sim-lane-index">流 02</span>
+                      <span class="sim-lane-name" id="lane-name-1">双端看板界面实现</span>
+                    </div>
+                    <div class="sim-lane-badges">
+                      <span class="sim-iso-tag" id="lane-iso-1">隔离工作区 B</span>
+                      <span class="sim-status-tag" id="lane-status-1">双端适配就绪</span>
+                    </div>
+                  </div>
+                  <div class="sim-progress-track"><div class="sim-progress-fill" id="lane-bar-1" style="--progress: 1;"></div></div>
+                  <p class="sim-lane-detail" id="lane-desc-1">同步落地电脑端多列看板与手机端卡片视图，支持按项目和成员快捷筛选。</p>
+                </div>
+
+                <div class="sim-lane is-done" data-lane="2">
+                  <div class="sim-lane-top">
+                    <div class="sim-lane-title-wrap">
+                      <span class="sim-lane-index">流 03</span>
+                      <span class="sim-lane-name" id="lane-name-2">独立测试与真机截图验收</span>
+                    </div>
+                    <div class="sim-lane-badges">
+                      <span class="sim-iso-tag" id="lane-iso-2">只读复核沙箱</span>
+                      <span class="sim-status-tag" id="lane-status-2">双端截图留证</span>
+                    </div>
+                  </div>
+                  <div class="sim-progress-track"><div class="sim-progress-fill" id="lane-bar-2" style="--progress: 1;"></div></div>
+                  <p class="sim-lane-detail" id="lane-desc-2">启动真实浏览器模拟新建、筛选与归档全流程，核验桌面与手机视口并留存截图。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sim-footer-bar">
+            <span class="sim-compare-old">传统手动多开：来回复制搬运 ~45 分钟</span>
+            <span class="sim-compare-new">ONEBOX 并发闭环：1 句话派单，后台自动验收收口</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 痛点共鸣对照区 -->
+    <section class="section" id="pain-points">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">有基础的人，为什么折腾多 Agent 两周后还是退回单窗口？</h2>
+          <p class="section-desc">卡住效率的从来不是你会不会写提示词，而是缺少一套管住上下文膨胀、并发改坏文件与虚假报喜的工程秩序。</p>
+        </div>
+
+        <div class="pain-grid">
+          <!-- 对照 1 -->
+          <article class="contrast-pair">
+            <div class="contrast-bad">
+              <div class="contrast-tag-bad">传统多开折腾 · 痛点 01</div>
+              <h3 class="contrast-head">人肉复制搬运工</h3>
+              <p class="contrast-body">同时开五六个终端与对话窗，自己充当人肉剪贴板来回同步背景，还没开始干正事，心流已经断了三次。</p>
+            </div>
+            <div class="contrast-good">
+              <div class="contrast-tag-good">ONEBOX 秩序 · 升级闭环</div>
+              <h3 class="contrast-head">唯一总控入口自动拆单汇总</h3>
+              <p class="contrast-body">全程只面对一个总控聊天框定方向；后台自动拆解子任务、精准投喂所需上下文，完工后只把人话结论呈到你面前。</p>
+            </div>
+          </article>
+
+          <!-- 对照 2 -->
+          <article class="contrast-pair">
+            <div class="contrast-bad">
+              <div class="contrast-tag-bad">传统多开折腾 · 痛点 02</div>
+              <h3 class="contrast-head">聊长失忆降智、重开重讲背景</h3>
+              <p class="contrast-body">把万行代码日志和排错过程全堆进一个窗口，越聊越慢、忘前顾后；一旦重开新对话，又要把项目规矩重新交代一遍。</p>
+            </div>
+            <div class="contrast-good">
+              <div class="contrast-tag-good">ONEBOX 秩序 · 升级闭环</div>
+              <h3 class="contrast-head">轻总控 + 跨会话分层记忆沉淀</h3>
+              <p class="contrast-body">脏活累活下沉至一次性执行流，主对话始终保持轻快清醒；关键决策、踩坑红线与项目状态自动分层落盘，跨天秒接进度。</p>
+            </div>
+          </article>
+
+          <!-- 对照 3 -->
+          <article class="contrast-pair">
+            <div class="contrast-bad">
+              <div class="contrast-tag-bad">传统多开折腾 · 痛点 03</div>
+              <h3 class="contrast-head">并发互改文件、睁眼瞎报“已完成”</h3>
+              <p class="contrast-body">两路任务同时改同一个目录互相覆盖；模型只看代码能编译就敢报“改好了”，你一打开页面却是错位或白屏。</p>
+            </div>
+            <div class="contrast-good">
+              <div class="contrast-tag-good">ONEBOX 秩序 · 升级闭环</div>
+              <h3 class="contrast-head">物理隔离工作区 + 独立验收闭环</h3>
+              <p class="contrast-body">每条并行流分配独立隔离工作目录，互不踩踏；交付前必须经独立复核角色按真实使用路径实测留证，拒绝自说自话过关。</p>
+            </div>
+          </article>
+
+          <!-- 对照 4 -->
+          <article class="contrast-pair">
+            <div class="contrast-bad">
+              <div class="contrast-tag-bad">传统多开折腾 · 痛点 04</div>
+              <h3 class="contrast-head">杂活全烧顶配、额度两小时见底</h3>
+              <p class="contrast-body">搜资料、洗格式、写常规胶水代码全用最昂贵的主力档位硬扛，真正遇到架构硬骨头时反而撞上限流墙。</p>
+            </div>
+            <div class="contrast-good">
+              <div class="contrast-tag-good">ONEBOX 秩序 · 升级闭环</div>
+              <h3 class="contrast-head">按任务难度自动分级省额调度</h3>
+              <p class="contrast-body">统筹把关与核心攻坚调用高阶模型，批量核查与标准实操自动路由高性价比档位，让现有月度订阅发挥数倍产出。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 黑盒系统蓝图 -->
+    <section class="section section-tinted" id="blueprint">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">看懂它为什么稳，把零散技巧升级为一人公司底座</h2>
+          <p class="section-desc">通过三层职责解耦与六大护栏模块，将最容易失控的并发协作与质量把关固化成日常肌肉记忆。</p>
+        </div>
+
+        <div class="arch-diagram-frame">
+          <!-- 桌面端横版三层纯内联 SVG 架构图 -->
+          <svg class="arch-svg-desktop" viewBox="0 0 1040 326" role="img" aria-label="ONEBOX OPC 三层系统架构蓝图">
+            <defs>
+              <marker id="arrow-pine" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" class="svg-fill-accent"></path>
+              </marker>
+              <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" class="svg-fill-muted"></path>
+              </marker>
+            </defs>
+
+            <!-- Layer 1: 唯一总控与决策层 -->
+            <rect x="20" y="14" width="1000" height="76" rx="10" class="svg-box-l1"></rect>
+            <text x="52" y="46" font-size="13" font-weight="700" class="svg-fill-accent">第一层 · 唯一总控与决策层</text>
+            <text x="52" y="70" font-size="14" class="svg-fill-sec">单一聊天框自然对话  ｜  需求对齐与方案把关  ｜  严禁脏日志灌入主上下文</text>
+            <rect x="816" y="32" width="180" height="38" rx="6" class="svg-fill-accent"></rect>
+            <text x="906" y="56" text-anchor="middle" font-size="13" font-weight="600" class="svg-fill-on-accent">你只操作这一层</text>
+
+            <!-- Connectors L1 <-> L2 -->
+            <line x1="200" y1="90" x2="200" y2="122" class="svg-line-accent" marker-end="url(#arrow-pine)"></line>
+            <line x1="520" y1="90" x2="520" y2="122" class="svg-line-accent" marker-end="url(#arrow-pine)"></line>
+            <line x1="840" y1="124" x2="840" y2="92" class="svg-line-muted" stroke-dasharray="4 3" marker-end="url(#arrow-muted)"></line>
+            <text x="540" y="111" font-size="12" font-weight="600" class="svg-fill-accent">自动拆单派发</text>
+            <text x="852" y="111" font-size="12" class="svg-fill-muted">人话结论回传</text>
+
+            <!-- Layer 2: 任务拆解 · 隔离并发 · 模型分级层 -->
+            <rect x="20" y="126" width="1000" height="82" rx="10" class="svg-box-l2"></rect>
+            <text x="42" y="150" font-size="12" font-weight="700" class="svg-fill-muted">第二层 · 任务拆解 · 隔离并发 · 模型分级层</text>
+
+            <rect x="42" y="160" width="296" height="36" rx="6" class="svg-node-std"></rect>
+            <text x="190" y="183" text-anchor="middle" font-size="13.5" font-weight="600" class="svg-fill-ink">串并行依赖自动拆解路由</text>
+
+            <rect x="372" y="160" width="296" height="36" rx="6" class="svg-node-std"></rect>
+            <text x="520" y="183" text-anchor="middle" font-size="13.5" font-weight="600" class="svg-fill-ink">多路物理隔离工作区并发</text>
+
+            <rect x="702" y="160" width="296" height="36" rx="6" class="svg-node-std"></rect>
+            <text x="850" y="183" text-anchor="middle" font-size="13.5" font-weight="600" class="svg-fill-ink">按任务难度弹性分级省额</text>
+
+            <!-- Connectors L2 <-> L3 -->
+            <line x1="190" y1="208" x2="190" y2="236" class="svg-line-muted" marker-end="url(#arrow-muted)"></line>
+            <line x1="520" y1="208" x2="520" y2="236" class="svg-line-muted" marker-end="url(#arrow-muted)"></line>
+            <line x1="850" y1="208" x2="850" y2="236" class="svg-line-muted" marker-end="url(#arrow-muted)"></line>
+
+            <!-- Layer 3: 独立复核 · 长期记忆 · 定时巡检层 -->
+            <rect x="20" y="238" width="1000" height="76" rx="10" class="svg-box-l3"></rect>
+            <text x="42" y="261" font-size="12" font-weight="700" class="svg-fill-amber">第三层 · 独立复核 · 长期记忆 · 定时巡检层</text>
+
+            <rect x="42" y="270" width="296" height="34" rx="6" class="svg-node-amber"></rect>
+            <text x="190" y="292" text-anchor="middle" font-size="13.5" font-weight="600" class="svg-fill-ink">独立质量复核与真机实测门禁</text>
+
+            <rect x="372" y="270" width="296" height="34" rx="6" class="svg-node-amber"></rect>
+            <text x="520" y="292" text-anchor="middle" font-size="13.5" font-weight="600" class="svg-fill-ink">跨会话分层长期记忆底座</text>
+
+            <rect x="702" y="270" width="296" height="34" rx="6" class="svg-node-amber"></rect>
+            <text x="850" y="292" text-anchor="middle" font-size="13.5" font-weight="600" class="svg-fill-ink">后台定时巡检与关键节点提醒</text>
+          </svg>
+
+          <!-- 手机端竖版高可读纯内联 SVG 架构图 -->
+          <svg class="arch-svg-mobile" viewBox="0 0 340 390" role="img" aria-label="ONEBOX OPC 三层系统架构蓝图（移动端视图）">
+            <rect x="8" y="8" width="324" height="96" rx="10" class="svg-box-l1"></rect>
+            <text x="22" y="34" font-size="13" font-weight="700" class="svg-fill-accent">第一层 · 唯一总控与决策层</text>
+            <text x="22" y="58" font-size="12.5" class="svg-fill-ink">你只操作这一个聊天框，定目标与拍板取舍</text>
+            <text x="22" y="82" font-size="12" class="svg-fill-sec">主会话始终保持清爽，接收最终人话结论</text>
+
+            <line x1="170" y1="104" x2="170" y2="132" class="svg-line-accent"></line>
+            <polygon points="165,128 175,128 170,136" class="svg-fill-accent"></polygon>
+
+            <rect x="8" y="138" width="324" height="112" rx="10" class="svg-box-l2"></rect>
+            <text x="22" y="162" font-size="13" font-weight="700" class="svg-fill-sec">第二层 · 拆解 · 隔离并发 · 分级层</text>
+            <text x="22" y="186" font-size="12.5" class="svg-fill-ink">• 自动识别串并行依赖，一键派发子流</text>
+            <text x="22" y="209" font-size="12.5" class="svg-fill-ink">• 物理隔离工作目录，多项目并发零冲突</text>
+            <text x="22" y="232" font-size="12.5" class="svg-fill-ink">• 按任务难度弹性匹配模型，省下宝贵额度</text>
+
+            <line x1="170" y1="250" x2="170" y2="278" class="svg-line-amber"></line>
+            <polygon points="165,274 175,274 170,282" class="svg-fill-amber"></polygon>
+
+            <rect x="8" y="284" width="324" height="98" rx="10" class="svg-box-l3"></rect>
+            <text x="22" y="308" font-size="13" font-weight="700" class="svg-fill-amber">第三层 · 复核 · 长期记忆 · 巡检层</text>
+            <text x="22" y="332" font-size="12.5" class="svg-fill-ink">• 独立质量复核与真机门禁，杜绝假完成</text>
+            <text x="22" y="355" font-size="12.5" class="svg-fill-ink">• 跨会话分层记忆沉淀 + 后台定时巡检提醒</text>
+          </svg>
+        </div>
+
+        <div class="modules-grid">
+          <article class="module-card">
+            <span class="module-num tabular">模块 01</span>
+            <h3 class="module-title">唯一总控轻脑协议</h3>
+            <p class="module-text">明确划分总控与执行边界：总控只负责需求对齐、派单与最终核验，连续高强度推进一整天也不卡顿失忆。</p>
+          </article>
+          <article class="module-card">
+            <span class="module-num tabular">模块 02</span>
+            <h3 class="module-title">物理隔离并发工作区</h3>
+            <p class="module-text">每条并行任务拥有独立目录与清晰职责范围，写代码、查文献、跑脚本同时开工也不会互相覆盖改动。</p>
+          </article>
+          <article class="module-card">
+            <span class="module-num tabular">模块 03</span>
+            <h3 class="module-title">独立复核与反幻觉门禁</h3>
+            <p class="module-text">动手的人不当裁判。外部事实强制交叉核实出处，前端与脚本交付强制跑通实测并留存截图或日志凭据。</p>
+          </article>
+          <article class="module-card">
+            <span class="module-num tabular">模块 04</span>
+            <h3 class="module-title">跨会话分层长期记忆</h3>
+            <p class="module-text">把个人偏好、历史决策与多项目状态沉淀为结构化本地档案，新开会话即刻接上昨日脉络，告别重复铺垫。</p>
+          </article>
+          <article class="module-card">
+            <span class="module-num tabular">模块 05</span>
+            <h3 class="module-title">难度分级省额调度表</h3>
+            <p class="module-text">针对不同任务复杂度制定清晰的模型档位路由规则，在不牺牲核心交付质量的前提下大幅延长订阅续航。</p>
+          </article>
+          <article class="module-card">
+            <span class="module-num tabular">模块 06</span>
+            <h3 class="module-title">本机运行与隐私护栏</h3>
+            <p class="module-text">全套规范运行在你自己的电脑与正版官方工具之上，敏感文档与核心代码全程留在本地，边界干净透明。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 交互式 ROI 省时回本计算器 -->
+    <section class="section" id="roi">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">算一笔实在账：省下的折腾时间，几天能回本？</h2>
+          <p class="section-desc">拖动滑块按你自己的真实节奏估算。对看重自己心流与时间的开发者和独立创作者来说，少踩一轮坑就已值回票价。</p>
+        </div>
+
+        <div class="roi-layout">
+          <div class="roi-controls-panel">
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="roi-hours" class="slider-label">每周花在多窗口搬运上下文 / 排查返工的小时数</label>
+                <span class="slider-value tabular" id="roi-hours-val">10 小时</span>
+              </div>
+              <input type="range" id="roi-hours" class="range-input" min="3" max="25" step="1" value="10">
+              <div class="slider-scale tabular">
+                <span>3 小时 / 周（轻度协作）</span>
+                <span>25 小时 / 周（重度多线并行）</span>
+              </div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="roi-rate" class="slider-label">你的时间心理估值（元 / 小时）</label>
+                <span class="slider-value tabular" id="roi-rate-val">¥80 / 小时</span>
+              </div>
+              <input type="range" id="roi-rate" class="range-input" min="30" max="300" step="10" value="80">
+              <div class="slider-scale tabular">
+                <span>¥30 / 小时</span>
+                <span>¥300 / 小时</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="roi-results-panel" aria-live="polite">
+            <div class="roi-stat-list">
+              <div class="roi-stat-item">
+                <div class="roi-stat-caption">每周稳定释放约 65% 机械协作耗时</div>
+                <div class="roi-stat-num tabular" id="roi-saved-hours">6.5 小时 / 周</div>
+                <div class="roi-stat-sub">另首次上手直接省下 <strong class="tabular">15–25 小时</strong> 搭架子试错摸索</div>
+              </div>
+              <div class="roi-stat-item">
+                <div class="roi-stat-caption">折合每月释放个人时间价值</div>
+                <div class="roi-stat-num tabular" id="roi-monthly-value">¥2,253 / 月</div>
+                <div class="roi-stat-sub">把精力留给真正的架构判断、核心创意与休息</div>
+              </div>
+            </div>
+
+            <div class="roi-payback-callout">
+              <div class="roi-payback-main tabular" id="roi-payback-text">选 ¥399 完整实战进阶版，预计 6 天内回本</div>
+              <p class="roi-payback-note">仅按每周日常省下的返工耗时保守折算，尚未计入前两周省下的 15–25 小时独自踩坑成本。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 三档高转化定价区 -->
+    <section class="pricing-section" id="pricing">
+      <div class="container">
+        <div class="pricing-head-bar">
+          <div>
+            <h2 class="section-title" style="margin-bottom: 6px;">选择适合你的交付方案</h2>
+            <p class="section-desc">一次买断长期自用，不搞按月抽成套路。点击对应档位即可生成微信确认口令。</p>
+          </div>
+        </div>
+
+        <!-- 顶部 ¥100 体验启动门票规则横条 -->
+        <div class="deposit-banner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+          <div>
+            <strong>¥100 体验启动门票（不可退 · 7 天内升级任意正式档 100% 全额抵扣尾款）：</strong>含 ① <strong>20 分钟实景效果演示</strong>（可自带 1 个真实任务现场验证单框多并发威力，线上/线下均可）+ ② <strong>macOS / Windows 基础环境兼容性诊断</strong>。
+            <span class="ticket-banner-sub">服务边界：体验阶段仅演示运行效果与评估兼容性，<strong>不提前交付核心架构模板与配置文件</strong>；7 天内升级正式档则 ¥100 全额抵扣尾款（暂不升级作演示与诊断服务费不退；确认升级并交付正式资料包后，因数字产品特性不再支持退款）。</span>
+          </div>
+        </div>
+
+        <!-- 三张定价卡片 -->
+        <div class="pricing-grid">
+          <!-- 档位 1：基础骨架版 -->
+          <article class="tier-card">
+            <div class="tier-top">
+              <div class="tier-title-row">
+                <h3 class="tier-name">基础骨架版</h3>
+                <span class="tier-badge tier-badge-muted">自助搭建</span>
+              </div>
+              <div class="tier-price-row tabular">
+                <span class="tier-price">¥199</span>
+                <span class="tier-orig">原价 ¥299</span>
+              </div>
+              <span class="tier-tail-pill tabular">抵扣 ¥100 体验门票后补尾款 ¥99</span>
+              <p class="tier-fit">适合：动手能力极强、只想拿最小标准骨架自己慢慢填血肉的极客。</p>
+            </div>
+
+            <ul class="tier-list">
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>单框总控角色与沟通协议模板（通用脱敏）</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>自动拆任务与多并发调度规范</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>防并发撞车 / 防上下文爆炸 / 反失忆护栏规范</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>macOS / Windows 通用 15 分钟启动手册</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>最小可验证闭环测试样例</span>
+              </li>
+            </ul>
+
+            <div class="tier-foot">
+              <p class="tier-note">清晰边界：纯自助框架包，不含全套实战工作流矩阵与 1v1 远程带跑。</p>
+              <button type="button" class="btn btn-secondary tier-cta" data-open-modal="basic">选择基础骨架版 · ¥199</button>
+            </div>
+          </article>
+
+          <!-- 档位 2：完整实战进阶版（主推） -->
+          <article class="tier-card tier-card-featured">
+            <div class="tier-top">
+              <div class="tier-title-row">
+                <h3 class="tier-name">完整实战进阶版</h3>
+                <span class="tier-badge tier-badge-featured">主推 · 性价比首选</span>
+              </div>
+              <div class="tier-price-row tabular">
+                <span class="tier-price">¥399</span>
+                <span class="tier-orig">原价 ¥599</span>
+              </div>
+              <span class="tier-tail-pill tabular">抵扣 ¥100 体验门票后补尾款 ¥299</span>
+              <p class="tier-fit">适合：想直接复用全套已验证实战战斗力、一步到位省掉 3 周调教的效率党。</p>
+            </div>
+
+            <ul class="tier-list">
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>包含基础骨架版全部内容</strong></span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>全套实战多角色协作工作流矩阵（开发 / 深度调研 / 文档与可视化 / 复核验收）</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>多模型按难度自动分级省额策略表</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>独立质量复核与反幻觉门禁模板</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>跨会话记忆、定时巡检与公开信息检索等扩展能力的官方合规接入向导</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>高频踩坑排雷全集 + 3 段实操录屏 + 90 天小版本迭代更新</span>
+              </li>
+            </ul>
+
+            <div class="tier-foot">
+              <p class="tier-note tier-note-highlight tabular">比基础版仅多 ¥200，省下至少 3 周踩坑调教</p>
+              <button type="button" class="btn btn-primary tier-cta" data-open-modal="pro">选择完整进阶版 · ¥399</button>
+            </div>
+          </article>
+
+          <!-- 档位 3：1v1 专属定制版 -->
+          <article class="tier-card tier-card-vip">
+            <div class="tier-top">
+              <div class="tier-title-row">
+                <h3 class="tier-name">1v1 专属定制版</h3>
+                <span class="tier-badge tier-badge-vip">首批早鸟仅限 3 席</span>
+              </div>
+              <div class="tier-price-row tabular">
+                <span class="tier-price">¥599</span>
+                <span class="tier-orig">原价 ¥699</span>
+              </div>
+              <span class="tier-tail-pill tabular">抵扣 ¥100 体验门票后补尾款 ¥499</span>
+              <p class="tier-fit">适合：不想啃文档试错，希望按自己真实工作/科研/副业场景量身打造、亲手盯到跑通的人。</p>
+            </div>
+
+            <ul class="tier-list">
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>包含完整实战进阶版全部内容与 90 天更新</strong></span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>1v1 场景诊断与专属总控 / 项目架构量身定制</span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>90 分钟 1v1 线上连麦，直接盯到在你自己的 Mac / Windows 上跑通完整多并发闭环</strong></span>
+              </li>
+              <li>
+                <svg class="tier-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span><strong>7 天专属护航答疑微调</strong> + 新模块优先内测权</span>
+              </li>
+            </ul>
+
+            <div class="tier-foot">
+              <p class="tier-note tier-note-vip">90 分钟连麦盯跑通闭环 + 7 天专属护航答疑</p>
+              <button type="button" class="btn btn-ink tier-cta" data-open-modal="vip">锁定 1v1 定制早鸟 · ¥599</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- 10 维清晰功能对比表 -->
+        <div class="compare-block">
+          <h3 class="compare-heading">三档交付细节 10 维完整对比</h3>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">核心交付维度</th>
+                <th scope="col" class="tabular">基础版 ¥199</th>
+                <th scope="col" class="compare-col-featured tabular">进阶版 ¥399</th>
+                <th scope="col" class="tabular">定制版 ¥599</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1. 单框总控协议与防并发撞车护栏</td>
+                <td>标准模板</td>
+                <td class="compare-col-featured">完整实战版</td>
+                <td>按你习惯专属调优</td>
+              </tr>
+              <tr>
+                <td>2. 自动拆任务与物理隔离并发规范</td>
+                <td>最小闭环</td>
+                <td class="compare-col-featured">多项目全套规范</td>
+                <td>结合真实目录定制</td>
+              </tr>
+              <tr>
+                <td>3. 四大实战工作流矩阵（开发/调研/文档/验收）</td>
+                <td class="cell-muted">—</td>
+                <td class="compare-col-featured">全部包含</td>
+                <td>全部包含 + 场景定制</td>
+              </tr>
+              <tr>
+                <td>4. 多模型按难度自动分级省额策略表</td>
+                <td class="cell-muted">—</td>
+                <td class="compare-col-featured">包含</td>
+                <td>按你现有订阅配齐</td>
+              </tr>
+              <tr>
+                <td>5. 独立质量复核与反幻觉真机验收门禁</td>
+                <td>基础守则</td>
+                <td class="compare-col-featured">完整门禁模板</td>
+                <td>完整门禁 + 现场跑通</td>
+              </tr>
+              <tr>
+                <td>6. 跨会话记忆、定时巡检与公开检索合规向导</td>
+                <td class="cell-muted">—</td>
+                <td class="compare-col-featured">包含</td>
+                <td>连麦协助配通</td>
+              </tr>
+              <tr>
+                <td>7. 高频踩坑排雷全集 + 3 段实操演示录屏</td>
+                <td class="cell-muted">—</td>
+                <td class="compare-col-featured">包含</td>
+                <td>包含</td>
+              </tr>
+              <tr>
+                <td>8. 90 天内小版本迭代更新</td>
+                <td class="cell-muted">—</td>
+                <td class="compare-col-featured">免费同步</td>
+                <td>免费同步 + 新模块内测</td>
+              </tr>
+              <tr>
+                <td>9. 90 分钟 1v1 线上连麦盯跑通闭环</td>
+                <td class="cell-muted">—</td>
+                <td class="cell-muted">—</td>
+                <td><strong>包跑通核心闭环</strong></td>
+              </tr>
+              <tr>
+                <td>10. 交付后 7 天专属答疑与手感微调</td>
+                <td class="cell-muted">—</td>
+                <td class="cell-muted">—</td>
+                <td><strong>7 天 1v1 护航</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 透明前置说明 -->
+        <div class="prereq-box">
+          <div class="prereq-title">入手前透明说明（不卖弄玄虚，先把边界讲清）</div>
+          <div class="prereq-grid">
+            <div class="prereq-item">
+              <strong>1. 基础终端认知：</strong>需会在 macOS 或 Windows 终端执行基础目录切换与常规命令；若不想自己摸索配置细节，直接选 ¥599 定制版连麦手把手带跑。
+            </div>
+            <div class="prereq-item">
+              <strong>2. 自备官方订阅：</strong>本方案交付的是工作流调度架构、护栏模板与实战调教经验，不含第三方模型账号代充；接入你手头现有的任意主流官方 AI 订阅即可。
+            </div>
+            <div class="prereq-item">
+              <strong>3. 100% 正规官方路径：</strong>全流程基于官方正版客户端与合规公开能力搭建，<strong>绝不捆绑任何灰产中转代理、非授权逆向插件或盗版软件</strong>，保护主力账号安全。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 极客 FAQ 手风琴 -->
+    <section class="section section-tinted" id="faq">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">常见问题解答</h2>
+          <p class="section-desc">关于 Mac 兼容性、订阅开销与 ¥100 体验启动门票规则的直白说明。</p>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item">
+            <h3>
+              <button type="button" class="faq-trigger" aria-expanded="true" aria-controls="faq-ans-1" id="faq-btn-1">
+                <span>我的主力电脑是 Mac（Apple Silicon M 系列或 Intel），原生兼容性怎么样？</span>
+                <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+            </h3>
+            <div class="faq-panel" id="faq-ans-1" role="region" aria-labelledby="faq-btn-1">
+              原生顺畅运行。整套单框总控、物理隔离并发目录与自动化真机验收流程在 macOS（M1–M4 及 Intel）与 Windows 上均完整验证；交付手册对 macOS 下的目录规范、终端环境与权限细节均备有专门的原生对照说明。
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <h3>
+              <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-ans-2" id="faq-btn-2">
+                <span>这和我平时直接用普通单窗口 AI 编程工具 / 对话客户端有什么本质区别？</span>
+                <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+            </h3>
+            <div class="faq-panel" id="faq-ans-2" role="region" aria-labelledby="faq-btn-2" hidden>
+              普通单窗口工具默认是单线程一问一答：遇到复杂任务，要么你自己开七八个窗口来回复制粘贴，要么全塞进同一个会话导致上下文膨胀失忆、前改后坏。ONEBOX OPC 建立的是团队级协作秩序：你仍然只跟一个清爽的总控框说话，但后台按职责自动拆单、在隔离目录多并发推进，并经独立验收门禁核实无误后才向你汇报结论。
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <h3>
+              <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-ans-3" id="faq-btn-3">
+                <span>跑多并发会不会极其费钱？除了现有月度订阅还要额外充值高额 API 吗？</span>
+                <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+            </h3>
+            <div class="faq-panel" id="faq-ans-3" role="region" aria-labelledby="faq-btn-3" hidden>
+              不需要额外烧高价按量 API。进阶版与定制版专门内置了「按任务难度自动分级省额策略」：只有关键架构拍板与疑难排障才动用顶配档位，高频检索、文档整理与常规开发自动调度轻量高速档，同时严控单次读取体量，让你现有的包月订阅发挥出成倍的有效产出。
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <h3>
+              <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-ans-4" id="faq-btn-4">
+                <span>为什么要做小圈子限量内测，而不是做成公开源码或大课群发？</span>
+                <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+            </h3>
+            <div class="faq-panel" id="faq-ans-4" role="region" aria-labelledby="faq-btn-4" hidden>
+              这套系统是从长期高强度多项目并行实战中一轮轮排雷沉淀出来的自用利器，并非纸上谈兵的营销课。一方面，1v1 诊断定制与跑通护航非常消耗精力，首批严控席位才能确保每位熟人朋友都在自己机器上真正用顺；另一方面，核心调度协议与反幻觉门禁属于极易被照搬拆洗的实战资产，仅对内测伙伴定向交付。
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <h3>
+              <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-ans-5" id="faq-btn-5">
+                <span>¥100 体验启动门票包含什么？升级抵扣与不退款规则怎么算？</span>
+                <svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+            </h3>
+            <div class="faq-panel" id="faq-ans-5" role="region" aria-labelledby="faq-btn-5" hidden>
+              ¥100 体验启动门票（不可退）包含两项实打实的服务：① 20 分钟实景效果演示（可自带 1 个你的真实任务现场验证单框多并发威力，线上或线下均可）；② 基础环境与 macOS / Windows 兼容性诊断。为保护原创内容不被外流套取，体验阶段仅演示效果与评估兼容性，不提前交付核心架构模板与配置文件。体验满意后 7 天内升级任意正式档，已付 ¥100 将 100% 全额抵扣尾款（基础骨架版补 ¥99 / 完整实战进阶版补 ¥299 / 1v1 专属定制版补 ¥499）；若暂不升级，¥100 作为实景演示与环境诊断服务费不予退还；一旦确认升级并交付正式资料包，因数字产品特性不再支持退款。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>ONEBOX OPC · 单框多并发一人公司系统 · 首批小圈子内测品鉴版</div>
+      <div class="footer-links">
+        <a href="#simulator">实景演示</a>
+        <a href="#pricing">三档定价</a>
+        <a href="#top">回到顶部</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 意向确认与体验门票抵扣弹窗 -->
+  <div class="modal-backdrop" id="checkout-modal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="modal-title">确认方案与体验门票抵扣核算</h2>
+          <p class="modal-sub" id="modal-sub">完整实战进阶版 · 早鸟特惠 ¥399（原价 ¥599）</p>
+        </div>
+        <button type="button" class="modal-close" id="modal-close-btn" aria-label="关闭弹窗">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- 弹窗内快捷切档 -->
+      <div class="modal-tier-switcher" role="group" aria-label="切换方案档位">
+        <button type="button" class="modal-tier-pill tabular" data-modal-tier="basic" aria-pressed="false">基础骨架版 ¥199</button>
+        <button type="button" class="modal-tier-pill tabular" data-modal-tier="pro" aria-pressed="true">实战进阶版 ¥399</button>
+        <button type="button" class="modal-tier-pill tabular" data-modal-tier="vip" aria-pressed="false">1v1 定制版 ¥599</button>
+      </div>
+
+      <!-- 全款 vs 抵扣 ¥100 体验门票后尾款直观双栏对照 -->
+      <div class="modal-price-summary tabular">
+        <div class="price-state-box" id="box-full-price">
+          <div class="price-state-label">内测早鸟直接买断总价</div>
+          <div class="price-state-val" id="modal-full-price">¥399</div>
+          <div class="price-state-meta" id="modal-orig-price">正式原价 ¥599 · 立省 ¥200</div>
+        </div>
+        <div class="price-state-box is-active" id="box-balance-price">
+          <div class="price-state-label">已抵扣 ¥100 体验门票 · 升级补尾款</div>
+          <div class="price-state-val" id="modal-balance-price">¥299</div>
+          <div class="price-state-meta">7 天内升级 100% 全额抵扣</div>
+        </div>
+      </div>
+
+      <!-- 已付 ¥100 体验启动门票切换勾选 -->
+      <label class="deposit-check-label" for="deposit-paid-checkbox">
+        <input type="checkbox" id="deposit-paid-checkbox" checked>
+        <span>我已付 ¥100 体验启动门票（7 天内升级 100% 抵扣尾款）</span>
+      </label>
+
+      <div class="modal-ticket-rule tabular" id="modal-ticket-rule">已抵扣 ¥100 体验门票 → 确认升级补尾款 ¥299（交付正式资料包后不支持退款）</div>
+
+      <!-- 微信确认短句预览 -->
+      <div class="wechat-preview-wrap">
+        <span class="wechat-preview-caption">直接发给微信好友即可对接交付（自然不尴尬）：</span>
+        <div class="wechat-preview-box" id="wechat-copy-text">我看完展示页了，体验完打算直接升【完整实战进阶版 ¥399】，抵扣刚才的 ¥100 体验门票，补尾款 ¥299，咱们安排交付！</div>
+      </div>
+
+      <button type="button" class="btn btn-primary modal-copy-btn" id="copy-wechat-btn">一键复制发给微信</button>
+      <p class="modal-foot-note">体验阶段仅做演示与诊断、不提前交付核心架构模板与配置文件 · 正式资料包交付后不支持退款</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------------------
+         1. Interactive 3-Scenario macOS Simulator
+         ---------------------------------------------------------------------- */
+      var SCENES = {
+        dev: {
+          tag: '场景 01 / 03',
+          prompt: '“帮我做一套团队周报汇总与项目看板小工具，支持电脑和手机查看，跑通测试并截图给我验收。”',
+          dispatch: '总控自动拆解为 3 条并行隔离流 · 按难度匹配档位',
+          meta: '独立目录零冲突 · 验收门禁已开启',
+          summary: '“已跑通验收：核心接口与双端看板界面无报错、手机端无横向溢出，关键交互界面截图已归档待你确认。”',
+          lanes: [
+            {
+              name: '数据结构与核心接口',
+              iso: '隔离工作区 A',
+              doneTag: '接口自测通过',
+              desc: '设计周报字段与任务看板状态流转，完成核心读写接口与空状态边界处理。'
+            },
+            {
+              name: '双端看板界面实现',
+              iso: '隔离工作区 B',
+              doneTag: '双端适配就绪',
+              desc: '同步落地电脑端多列看板与手机端卡片视图，支持按项目和成员快捷筛选。'
+            },
+            {
+              name: '独立测试与真机截图验收',
+              iso: '只读复核沙箱',
+              doneTag: '双端截图留证',
+              desc: '启动真实浏览器模拟新建、筛选与归档全流程，核验桌面与手机视口并留存截图。'
+            }
+          ]
+        },
+        research: {
+          tag: '场景 02 / 03',
+          prompt: '“我想做独立工具出海收款，帮我查清今年个人合规通道、真实费率和高频风控踩坑清单。”',
+          dispatch: '总控并行派发 3 路核查流 · 强制交叉比对一手出处',
+          meta: '只读公开源检索 · 反幻觉交叉核验',
+          summary: '“已交叉核验 14 份近一年官方细则与实测反馈，剔除 3 篇过时教程；筛出 2 条免海外主体通道、真实综合费率对比与 5 项封号红线，一屏决策表已生成。”',
+          lanes: [
+            {
+              name: '一手细则核查',
+              iso: '检索通道 01',
+              doneTag: '原文已核对',
+              desc: '拉取近 12 个月各收款平台最新官方准入条款、结算周期与货币转换费率。'
+            },
+            {
+              name: '反面踩坑深挖',
+              iso: '检索通道 02',
+              doneTag: '样本已归档',
+              desc: '专项检索审核驳回、资金冻结与提现受阻案例，提炼前置避坑核对项。'
+            },
+            {
+              name: '交叉核验过滤幻觉',
+              iso: '独立审校流',
+              doneTag: '去伪存真完毕',
+              desc: '逐条核对时间线与政策变动，清退无出处二手传言，汇总可执行对比表。'
+            }
+          ]
+        },
+        multi: {
+          tag: '场景 03 / 03',
+          prompt: '“下午同时推进三件事：A 项目修手机端表格错位、B 课题整理十篇文献方法对比、C 脚本跑批处理自检。”',
+          dispatch: '3 个项目分配物理隔离目录并行 · 按紧急度排队汇报',
+          meta: '3 套工作区物理隔离 · 零文件互踩',
+          summary: '“3 条项目线互不干扰全部收口：A 项目手机端表格已对齐并截图验绿，C 批处理 120 条样本零异常通过，B 十篇文献对比矩阵已落盘归档。”',
+          lanes: [
+            {
+              name: '项目 A · 移动端样式修复',
+              iso: '独立工作区 #A',
+              doneTag: '真机验绿收口',
+              desc: '在独立子目录修复小屏表格列宽与触控间距，绝不污染主干未提交代码。'
+            },
+            {
+              name: '项目 B · 十篇文献交叉矩阵',
+              iso: '独立资料库 #B',
+              doneTag: '页码溯源完成',
+              desc: '逐篇提取核心假设、数据集与局限性，全部对齐原始章节出处零凭空编造。'
+            },
+            {
+              name: '项目 C · 批处理脚本与校验',
+              iso: '隔离沙箱 #C',
+              doneTag: '样本全绿通过',
+              desc: '后台跑完边界样本自动化断言，按优先级静默排队交回总控统一汇报。'
+            }
+          ]
+        }
+      };
+
+      var currentScene = 'dev';
+      var simTimers = [];
+      var simWindow = document.getElementById('simulator');
+      var simTabs = document.querySelectorAll('.sim-tab');
+      var simPanel = document.getElementById('sim-panel');
+      var simReplayBtn = document.getElementById('sim-replay-btn');
+      var heroWatchBtn = document.getElementById('hero-watch-btn');
+
+      var elSceneTag = document.getElementById('sim-scene-tag');
+      var elUserPrompt = document.getElementById('sim-user-prompt');
+      var elDispatchPill = document.getElementById('sim-dispatch-pill');
+      var elDispatchText = document.getElementById('sim-dispatch-text');
+      var elLanesMeta = document.getElementById('sim-lanes-meta');
+      var elSummaryBox = document.getElementById('sim-summary-box');
+      var elSummaryText = document.getElementById('sim-summary-text');
+
+      function clearSimTimers() {
+        while (simTimers.length) {
+          clearTimeout(simTimers.pop());
+        }
+      }
+
+      function renderSceneStatic(sceneKey) {
+        var data = SCENES[sceneKey];
+        if (!data) return;
+        elSceneTag.textContent = data.tag;
+        elUserPrompt.textContent = data.prompt;
+        elDispatchText.textContent = data.dispatch;
+        elLanesMeta.textContent = data.meta;
+        elSummaryText.textContent = data.summary;
+
+        for (var i = 0; i < 3; i++) {
+          var lane = data.lanes[i];
+          document.getElementById('lane-name-' + i).textContent = lane.name;
+          document.getElementById('lane-iso-' + i).textContent = lane.iso;
+          document.getElementById('lane-desc-' + i).textContent = lane.desc;
+          var statusEl = document.getElementById('lane-status-' + i);
+          statusEl.textContent = lane.doneTag;
+          statusEl.classList.remove('is-running');
+          document.getElementById('lane-bar-' + i).style.setProperty('--progress', '1');
+          var cardEl = document.querySelector('.sim-lane[data-lane="' + i + '"]');
+          if (cardEl) cardEl.classList.add('is-done');
+        }
+        elDispatchPill.classList.remove('is-hidden-step');
+        elSummaryBox.classList.remove('is-hidden-step');
+        simWindow.setAttribute('data-sim-state', 'ready');
+      }
+
+      function playScene(sceneKey, animate) {
+        clearSimTimers();
+        currentScene = sceneKey;
+
+        simTabs.forEach(function (tab) {
+          var active = tab.getAttribute('data-scene') === sceneKey;
+          tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active) {
+            simPanel.setAttribute('aria-labelledby', tab.id);
+          }
+        });
+
+        var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!animate || prefersReduced) {
+          renderSceneStatic(sceneKey);
+          return;
+        }
+
+        var data = SCENES[sceneKey];
+        simWindow.setAttribute('data-sim-state', 'running');
+        elSceneTag.textContent = data.tag;
+        elUserPrompt.textContent = data.prompt;
+        elDispatchText.textContent = data.dispatch;
+        elLanesMeta.textContent = data.meta;
+        elSummaryText.textContent = data.summary;
+
+        elDispatchPill.classList.add('is-hidden-step');
+        elSummaryBox.classList.add('is-hidden-step');
+
+        for (var i = 0; i < 3; i++) {
+          var lane = data.lanes[i];
+          document.getElementById('lane-name-' + i).textContent = lane.name;
+          document.getElementById('lane-iso-' + i).textContent = lane.iso;
+          document.getElementById('lane-desc-' + i).textContent = lane.desc;
+          var statusEl = document.getElementById('lane-status-' + i);
+          statusEl.textContent = '并发执行中…';
+          statusEl.classList.add('is-running');
+          document.getElementById('lane-bar-' + i).style.setProperty('--progress', '0.18');
+          var cardEl = document.querySelector('.sim-lane[data-lane="' + i + '"]');
+          if (cardEl) cardEl.classList.remove('is-done');
+        }
+
+        simTimers.push(setTimeout(function () {
+          elDispatchPill.classList.remove('is-hidden-step');
+          document.getElementById('lane-bar-0').style.setProperty('--progress', '0.72');
+          document.getElementById('lane-bar-1').style.setProperty('--progress', '0.64');
+          document.getElementById('lane-bar-2').style.setProperty('--progress', '0.52');
+        }, 120));
+
+        [0, 1, 2].forEach(function (idx) {
+          simTimers.push(setTimeout(function () {
+            document.getElementById('lane-bar-' + idx).style.setProperty('--progress', '1');
+            var st = document.getElementById('lane-status-' + idx);
+            st.textContent = data.lanes[idx].doneTag;
+            st.classList.remove('is-running');
+            var card = document.querySelector('.sim-lane[data-lane="' + idx + '"]');
+            if (card) card.classList.add('is-done');
+          }, 360 + idx * 140));
+        });
+
+        simTimers.push(setTimeout(function () {
+          elSummaryBox.classList.remove('is-hidden-step');
+          simWindow.setAttribute('data-sim-state', 'ready');
+        }, 820));
+      }
+
+      simTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          playScene(tab.getAttribute('data-scene'), true);
+        });
+      });
+
+      simReplayBtn.addEventListener('click', function () {
+        playScene(currentScene, true);
+      });
+
+      heroWatchBtn.addEventListener('click', function () {
+        simWindow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        playScene(currentScene, true);
+      });
+
+      /* ----------------------------------------------------------------------
+         2. Interactive ROI Calculator
+         ---------------------------------------------------------------------- */
+      var hoursSlider = document.getElementById('roi-hours');
+      var rateSlider = document.getElementById('roi-rate');
+      var hoursVal = document.getElementById('roi-hours-val');
+      var rateVal = document.getElementById('roi-rate-val');
+      var savedHoursEl = document.getElementById('roi-saved-hours');
+      var monthlyValEl = document.getElementById('roi-monthly-value');
+      var paybackTextEl = document.getElementById('roi-payback-text');
+
+      function formatInt(n) {
+        return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      function updateROI() {
+        var hours = parseFloat(hoursSlider.value) || 10;
+        var rate = parseFloat(rateSlider.value) || 80;
+
+        hoursVal.textContent = hours + ' 小时';
+        rateVal.textContent = '¥' + rate + ' / 小时';
+
+        var weeklySaved = hours * 0.65;
+        var weeklySavedStr = (Math.round(weeklySaved * 10) / 10).toFixed(1).replace(/\.0$/, '');
+        var monthlyValue = weeklySaved * 4.33 * rate;
+        var dailyValue = (weeklySaved / 7) * rate;
+        var paybackDays = Math.max(1, Math.ceil(399 / dailyValue));
+
+        savedHoursEl.textContent = weeklySavedStr + ' 小时 / 周';
+        monthlyValEl.textContent = '¥' + formatInt(monthlyValue) + ' / 月';
+        paybackTextEl.textContent = '选 ¥399 完整实战进阶版，预计 ' + paybackDays + ' 天内回本';
+      }
+
+      hoursSlider.addEventListener('input', updateROI);
+      rateSlider.addEventListener('input', updateROI);
+      updateROI();
+
+      /* ----------------------------------------------------------------------
+         3. Checkout & Deposit Settlement Modal
+         ---------------------------------------------------------------------- */
+      var TIERS = {
+        basic: {
+          name: '基础骨架版',
+          price: 199,
+          orig: 299,
+          balance: 99
+        },
+        pro: {
+          name: '完整实战进阶版',
+          price: 399,
+          orig: 599,
+          balance: 299
+        },
+        vip: {
+          name: '1v1 专属定制版',
+          price: 599,
+          orig: 699,
+          balance: 499
+        }
+      };
+
+      var selectedTierKey = 'pro';
+      var lastFocusedTrigger = null;
+
+      var modalBackdrop = document.getElementById('checkout-modal');
+      var modalCloseBtn = document.getElementById('modal-close-btn');
+      var modalSub = document.getElementById('modal-sub');
+      var modalFullPrice = document.getElementById('modal-full-price');
+      var modalOrigPrice = document.getElementById('modal-orig-price');
+      var modalBalancePrice = document.getElementById('modal-balance-price');
+      var boxFullPrice = document.getElementById('box-full-price');
+      var boxBalancePrice = document.getElementById('box-balance-price');
+      var depositCheckbox = document.getElementById('deposit-paid-checkbox');
+      var modalTicketRule = document.getElementById('modal-ticket-rule');
+      var wechatCopyText = document.getElementById('wechat-copy-text');
+      var copyWechatBtn = document.getElementById('copy-wechat-btn');
+      var modalTierPills = document.querySelectorAll('[data-modal-tier]');
+      var openModalBtns = document.querySelectorAll('[data-open-modal]');
+      var copyResetTimer = null;
+
+      function resetCopyBtn() {
+        if (copyResetTimer) {
+          clearTimeout(copyResetTimer);
+          copyResetTimer = null;
+        }
+        copyWechatBtn.textContent = '一键复制发给微信';
+        copyWechatBtn.classList.remove('is-copied');
+      }
+
+      function renderModalState() {
+        var tier = TIERS[selectedTierKey] || TIERS.pro;
+        var hasPaidTicket = depositCheckbox.checked;
+        var discount = tier.orig - tier.price;
+
+        modalSub.textContent = tier.name + ' · 早鸟特惠 ¥' + tier.price + '（原价 ¥' + tier.orig + '）';
+        modalFullPrice.textContent = '¥' + tier.price;
+        modalOrigPrice.textContent = '正式原价 ¥' + tier.orig + ' · 立省 ¥' + discount;
+        modalBalancePrice.textContent = '¥' + tier.balance;
+
+        modalTierPills.forEach(function (pill) {
+          var isMatch = pill.getAttribute('data-modal-tier') === selectedTierKey;
+          pill.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        });
+
+        if (hasPaidTicket) {
+          boxBalancePrice.classList.add('is-active');
+          boxFullPrice.classList.remove('is-active');
+          modalTicketRule.textContent = '已抵扣 ¥100 体验门票 → 确认升级补尾款 ¥' + tier.balance + '（交付正式资料包后不支持退款）';
+          wechatCopyText.textContent = '我看完展示页了，体验完打算直接升【' + tier.name + ' ¥' + tier.price + '】，抵扣刚才的 ¥100 体验门票，补尾款 ¥' + tier.balance + '，咱们安排交付！';
+        } else {
+          boxFullPrice.classList.add('is-active');
+          boxBalancePrice.classList.remove('is-active');
+          modalTicketRule.textContent = '可先付 ¥100 体验启动门票（不可退 · 7 天内升级正式档 100% 抵扣后补尾款 ¥' + tier.balance + '）';
+          wechatCopyText.textContent = '我看完展示页了，想先付 ¥100 体验启动门票（带个真实任务约 20 分钟实景演示 + 环境诊断），合适再升【' + tier.name + ' ¥' + tier.price + '】补尾款 ¥' + tier.balance + '，咱们约下时间！';
+        }
+        resetCopyBtn();
+      }
+
+      function openModal(tierKey, triggerEl) {
+        selectedTierKey = TIERS[tierKey] ? tierKey : 'pro';
+        lastFocusedTrigger = triggerEl || document.activeElement;
+        renderModalState();
+        modalBackdrop.hidden = false;
+        copyWechatBtn.focus();
+      }
+
+      function closeModal() {
+        modalBackdrop.hidden = true;
+        if (lastFocusedTrigger && typeof lastFocusedTrigger.focus === 'function') {
+          lastFocusedTrigger.focus();
+        }
+      }
+
+      openModalBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openModal(btn.getAttribute('data-open-modal'), btn);
+        });
+      });
+
+      modalTierPills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          selectedTierKey = pill.getAttribute('data-modal-tier');
+          renderModalState();
+        });
+      });
+
+      depositCheckbox.addEventListener('change', renderModalState);
+      modalCloseBtn.addEventListener('click', closeModal);
+
+      modalBackdrop.addEventListener('click', function (ev) {
+        if (ev.target === modalBackdrop) {
+          closeModal();
+        }
+      });
+
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && !modalBackdrop.hidden) {
+          closeModal();
+        }
+      });
+
+      function fallbackCopyText(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      copyWechatBtn.addEventListener('click', function () {
+        var text = wechatCopyText.textContent;
+        var markCopied = function () {
+          copyWechatBtn.textContent = '已复制 ✓ 去微信粘贴发送即可';
+          copyWechatBtn.classList.add('is-copied');
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(resetCopyBtn, 2600);
+        };
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(markCopied, function () {
+            fallbackCopyText(text);
+            markCopied();
+          });
+        } else {
+          fallbackCopyText(text);
+          markCopied();
+        }
+      });
+
+      /* ----------------------------------------------------------------------
+         4. FAQ Accordion
+         ---------------------------------------------------------------------- */
+      var faqTriggers = document.querySelectorAll('.faq-trigger');
+      faqTriggers.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var expanded = btn.getAttribute('aria-expanded') === 'true';
+          var panelId = btn.getAttribute('aria-controls');
+          var panel = document.getElementById(panelId);
+          btn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          if (panel) {
+            panel.hidden = expanded;
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
